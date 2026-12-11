@@ -2,42 +2,87 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Jogo da Cobrinha</title>
   <style>
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
+      min-height: 100dvh;
+      padding: 20px 12px;
       display: grid;
-      place-content: center;
+      align-content: center;
       justify-items: center;
       gap: 12px;
       background: #111827;
       color: white;
       font: 16px Arial, sans-serif;
+      text-align: center;
+      overscroll-behavior: none;
     }
+    h1, p { margin: 0; }
     canvas {
+      display: block;
       width: min(90vw, 400px);
       height: min(90vw, 400px);
       background: #1f2937;
       border: 3px solid #6b7280;
+      touch-action: none;
     }
+    #controles {
+      display: none;
+      grid-template-columns: repeat(3, 64px);
+      grid-template-rows: repeat(2, 56px);
+      gap: 8px;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #controles button {
+      border: 0;
+      border-radius: 12px;
+      background: #374151;
+      color: white;
+      font-size: 26px;
+      font-weight: bold;
+      box-shadow: 0 3px 0 #1f2937;
+      touch-action: manipulation;
+    }
+    #controles button:active { background: #4b5563; transform: translateY(2px); box-shadow: none; }
+    [data-direcao="up"] { grid-column: 2; grid-row: 1; }
+    [data-direcao="left"] { grid-column: 1; grid-row: 2; }
+    [data-direcao="down"] { grid-column: 2; grid-row: 2; }
+    [data-direcao="right"] { grid-column: 3; grid-row: 2; }
+    body.com-toque #controles { display: grid; }
   </style>
 </head>
 <body>
   <h1>Jogo da Cobrinha</h1>
-  <p>Use as setas do teclado para jogar</p>
-  <canvas id="jogo" width="400" height="400"></canvas>
-  <p id="pontos">Pontos: 0</p>
+  <p id="instrucao">Use as setas do teclado para jogar</p>
+  <canvas id="jogo" width="400" height="400" aria-label="Tabuleiro do jogo da cobrinha"></canvas>
+  <div id="controles" aria-label="Controles direcionais">
+    <button type="button" data-direcao="up" aria-label="Cima">▲</button>
+    <button type="button" data-direcao="left" aria-label="Esquerda">◀</button>
+    <button type="button" data-direcao="down" aria-label="Baixo">▼</button>
+    <button type="button" data-direcao="right" aria-label="Direita">▶</button>
+  </div>
+  <p id="pontos" aria-live="polite">Pontos: 0</p>
 
   <script>
     const canvas = document.querySelector("#jogo");
     const ctx = canvas.getContext("2d");
     const tamanho = 20;
+    const usaToque = window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
     let cobra = [{ x: 200, y: 200 }];
     let direcao = { x: tamanho, y: 0 };
     let comida = novaComida();
     let pontos = 0;
+
+    document.body.classList.toggle("com-toque", usaToque);
+    document.querySelector("#instrucao").textContent = usaToque
+      ? "Toque nos controles para mover a cobrinha"
+      : "Use as setas do teclado para jogar";
 
     function novaComida() {
       return {
@@ -46,22 +91,58 @@
       };
     }
 
-    document.addEventListener("keydown", (evento) => {
-      const teclas = {
-        ArrowUp: { x: 0, y: -tamanho },
-        ArrowDown: { x: 0, y: tamanho },
-        ArrowLeft: { x: -tamanho, y: 0 },
-        ArrowRight: { x: tamanho, y: 0 }
-      };
-      const novaDirecao = teclas[evento.key];
-
+    function mudarDirecao(novaDirecao) {
       if (
         novaDirecao &&
         !(novaDirecao.x === -direcao.x && novaDirecao.y === -direcao.y)
       ) {
         direcao = novaDirecao;
       }
+    }
+
+    const direcoes = {
+      up: { x: 0, y: -tamanho },
+      down: { x: 0, y: tamanho },
+      left: { x: -tamanho, y: 0 },
+      right: { x: tamanho, y: 0 }
+    };
+
+    document.addEventListener("keydown", (evento) => {
+      const teclas = {
+        ArrowUp: direcoes.up,
+        ArrowDown: direcoes.down,
+        ArrowLeft: direcoes.left,
+        ArrowRight: direcoes.right
+      };
+      const novaDirecao = teclas[evento.key];
+      if (novaDirecao) evento.preventDefault();
+      mudarDirecao(novaDirecao);
     });
+
+    document.querySelectorAll("#controles button").forEach((botao) => {
+      botao.addEventListener("pointerdown", (evento) => {
+        evento.preventDefault();
+        mudarDirecao(direcoes[botao.dataset.direcao]);
+      });
+    });
+
+    let toqueInicial = null;
+    canvas.addEventListener("pointerdown", (evento) => {
+      if (!usaToque) return;
+      toqueInicial = { x: evento.clientX, y: evento.clientY };
+      canvas.setPointerCapture(evento.pointerId);
+    });
+    canvas.addEventListener("pointerup", (evento) => {
+      if (!usaToque || !toqueInicial) return;
+      const dx = evento.clientX - toqueInicial.x;
+      const dy = evento.clientY - toqueInicial.y;
+      toqueInicial = null;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+      mudarDirecao(Math.abs(dx) > Math.abs(dy)
+        ? (dx > 0 ? direcoes.right : direcoes.left)
+        : (dy > 0 ? direcoes.down : direcoes.up));
+    });
+    canvas.addEventListener("pointercancel", () => { toqueInicial = null; });
 
     function desenhar() {
       const cabeca = {
@@ -84,7 +165,6 @@
         pontos = 0;
       } else {
         cobra.unshift(cabeca);
-
         if (comeu) {
           pontos++;
           comida = novaComida();
