@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jogo da Cobrinha</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 12px;
+      background: #111827;
+      color: white;
+      font: 16px Arial, sans-serif;
+    }
+    canvas {
+      width: min(90vw, 400px);
+      height: min(90vw, 400px);
+      background: #1f2937;
+      border: 3px solid #6b7280;
+    }
+  </style>
+</head>
+<body>
+  <h1>Jogo da Cobrinha</h1>
+  <p>Use as setas do teclado para jogar</p>
+  <canvas id="jogo" width="400" height="400"></canvas>
+  <p id="pontos">Pontos: 0</p>
+
+  <script>
+    const canvas = document.querySelector("#jogo");
+    const ctx = canvas.getContext("2d");
+    const tamanho = 20;
+    let cobra = [{ x: 200, y: 200 }];
+    let direcao = { x: tamanho, y: 0 };
+    let comida = novaComida();
+    let pontos = 0;
+
+    function novaComida() {
+      return {
+        x: Math.floor(Math.random() * 20) * tamanho,
+        y: Math.floor(Math.random() * 20) * tamanho
+      };
+    }
+
+    document.addEventListener("keydown", (evento) => {
+      const teclas = {
+        ArrowUp: { x: 0, y: -tamanho },
+        ArrowDown: { x: 0, y: tamanho },
+        ArrowLeft: { x: -tamanho, y: 0 },
+        ArrowRight: { x: tamanho, y: 0 }
+      };
+      const novaDirecao = teclas[evento.key];
+
+      if (
+        novaDirecao &&
+        !(novaDirecao.x === -direcao.x && novaDirecao.y === -direcao.y)
+      ) {
+        direcao = novaDirecao;
+      }
+    });
+
+    function desenhar() {
+      const cabeca = {
+        x: cobra[0].x + direcao.x,
+        y: cobra[0].y + direcao.y
+      };
+      const comeu = cabeca.x === comida.x && cabeca.y === comida.y;
+      const corpo = comeu ? cobra : cobra.slice(0, -1);
+
+      const bateu =
+        cabeca.x < 0 || cabeca.x >= canvas.width ||
+        cabeca.y < 0 || cabeca.y >= canvas.height ||
+        corpo.some((parte) => parte.x === cabeca.x && parte.y === cabeca.y);
+
+      if (bateu) {
+        alert(`Fim de jogo! Pontuação: ${pontos}`);
+        cobra = [{ x: 200, y: 200 }];
+        direcao = { x: tamanho, y: 0 };
+        comida = novaComida();
+        pontos = 0;
+      } else {
+        cobra.unshift(cabeca);
+
+        if (comeu) {
+          pontos++;
+          comida = novaComida();
+        } else {
+          cobra.pop();
+        }
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(comida.x, comida.y, tamanho, tamanho);
+      ctx.fillStyle = "#22c55e";
+      cobra.forEach((parte) => {
+        ctx.fillRect(parte.x + 1, parte.y + 1, tamanho - 2, tamanho - 2);
+      });
+      document.querySelector("#pontos").textContent = `Pontos: ${pontos}`;
+    }
+
+    setInterval(desenhar, 140);
+  </script>
+</body>
+</html>
